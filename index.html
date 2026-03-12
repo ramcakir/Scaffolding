@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scaffolding Cost Estimator</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f1419">
+  <meta name="description" content="Industrial scaffolding cost estimation tool">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #0f1419;
+      --bg-secondary: #151a1f;
+      --bg-card: #1a2028;
+      --fg-primary: #e8ebe9;
+      --fg-secondary: #9ca3af;
+      --fg-muted: #6b7280;
+      --accent: #f97316;
+      --accent-dim: #c2410c;
+      --border: #2d3748;
+      --success: #22c55e;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background: var(--bg-primary);
+      color: var(--fg-primary);
+      min-height: 100vh;
+    }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    
+    .bg-grid {
+      background-image: 
+        linear-gradient(rgba(249, 115, 22, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(249, 115, 22, 0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .input-field {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--fg-primary);
+      padding: 10px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      transition: all 0.2s ease;
+      width: 100%;
+    }
+
+    .input-field:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.15);
+    }
+
+    .btn {
+      padding: 10px 20px;
+      border-radius: 6px;
+      font-weight: 500;
+      font-size: 14px;
+      transition: all 0.2s ease;
+      cursor: pointer;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-dim); }
+    .btn-secondary { background: transparent; border: 1px solid var(--border); color: var(--fg-secondary); }
+    .btn-secondary:hover { border-color: var(--fg-secondary); }
+
+    .rate-input {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      color: var(--accent);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      padding: 4px 8px;
+      width: 100px;
+      text-align: right;
+      transition: all 0.2s ease;
+    }
+    .rate-input:hover { border-color: var(--border); background: var(--bg-secondary); }
+    .rate-input:focus { outline: none; border-color: var(--accent); background: var(--bg-secondary); }
+
+    .category-header {
+      background: linear-gradient(135deg, rgba(249, 115, 22, 0.1) 0%, transparent 60%);
+      border-left: 3px solid var(--accent);
+    }
+
+    .item-row { transition: all 0.2s ease; }
+    .item-row:hover { background: rgba(249, 115, 22, 0.03); }
+
+    .total-display {
+      background: linear-gradient(135deg, var(--bg-card) 0%, rgba(249, 115, 22, 0.08) 100%);
+      border: 1px solid var(--accent);
+    }
+
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      visibility: hidden;
+      opacity: 0;
+      transition: all 0.3s ease;
+    }
+    .modal-overlay.active { visibility: visible; opacity: 1; }
+    .modal-content {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      width: 90%;
+      max-width: 600px;
+      max-height: 80vh;
+      overflow-y: auto;
+      transform: scale(0.95);
+      transition: transform 0.3s ease;
+    }
+    .modal-overlay.active .modal-content { transform: scale(1); }
+
+    .progress-bar { background: var(--bg-secondary); border-radius: 4px; overflow: hidden; }
+    .progress-fill { height: 8px; background: var(--accent); transition: width 0.5s ease; }
+  </style>
+</head>
+<body class="bg-grid">
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-overlay">
+    <div class="modal-content">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-xl font-bold">Edit Unit Rates</h2>
+        <button onclick="toggleSettingsModal()" class="btn btn-secondary" style="padding: 6px 12px;">Close</button>
+      </div>
+      
+      <div class="space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- Facade Rates -->
+          <div>
+            <h3 class="font-semibold mb-3 border-b pb-2" style="border-color: var(--border)">Facade Scaffolding (per m²)</h3>
+            <div class="space-y-3">
+              <div>
+                <label class="block text-sm mb-1">Installation Rate (€/m²)</label>
+                <input type="number" id="rate-facade-install" class="input-field" value="18.50" oninput="calculate()">
+              </div>
+              <div>
+                <label class="block text-sm mb-1">Dismantling Rate (€/m²)</label>
+                <input type="number" id="rate-facade-dismantle" class="input-field" value="11.00" oninput="calculate()">
+              </div>
+              <div>
+                <label class="block text-sm mb-1">Weekly Rental Rate (€/m²)</label>
+                <input type="number" id="rate-facade-rent" class="input-field" value="0.65" step="0.01" oninput="calculate()">
+              </div>
+            </div>
+          </div>
+
+          <!-- Volume Rates -->
+          <div>
+            <h3 class="font-semibold mb-3 border-b pb-2" style="border-color: var(--border)">Birdcage Scaffolding (per m³)</h3>
+            <div class="space-y-3">
+              <div>
+                <label class="block text-sm mb-1">Installation Rate (€/m³)</label>
+                <input type="number" id="rate-volume-install" class="input-field" value="28.00" oninput="calculate()">
+              </div>
+              <div>
+                <label class="block text-sm mb-1">Dismantling Rate (€/m³)</label>
+                <input type="number" id="rate-volume-dismantle" class="input-field" value="17.50" oninput="calculate()">
+              </div>
+              <div>
+                <label class="block text-sm mb-1">Weekly Rental Rate (€/m³)</label>
+                <input type="number" id="rate-volume-rent" class="input-field" value="0.90" step="0.01" oninput="calculate()">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fixed Costs -->
+        <div>
+          <h3 class="font-semibold mb-3 border-b pb-2" style="border-color: var(--border)">Mobilization & Fixed Costs</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm mb-1">Base Mobilization (€)</label>
+              <input type="number" id="rate-mobilization" class="input-field" value="750.00" oninput="calculate()">
+            </div>
+            <div>
+              <label class="block text-sm mb-1">Transport Rate (€/km)</label>
+              <input type="number" id="rate-transport" class="input-field" value="2.50" step="0.1" oninput="calculate()">
+            </div>
+          </div>
+        </div>
+
+        <div class="flex gap-2 pt-4">
+          <button onclick="saveSettings()" class="btn btn-primary flex-1">Save Rates</button>
+          <button onclick="loadSettingsTrigger()" class="btn btn-secondary flex-1">Load Rates</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div class="min-h-screen p-4 md:p-8">
+    <div class="max-w-7xl mx-auto">
+      
+      <!-- Header -->
+      <header class="mb-8">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h1 class="text-2xl md:text-3xl font-bold tracking-tight mb-2">Scaffolding Cost Estimator</h1>
+            <p style="color: var(--fg-secondary)">Estimate costs for Facade & Birdcage scaffolding. Western Europe pricing.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="toggleSettingsModal()" class="btn btn-secondary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              Edit Rates
+            </button>
+            <button onclick="saveEstimate()" class="btn btn-secondary">Save Estimate</button>
+            <button onclick="document.getElementById('loadFile').click()" class="btn btn-secondary">Load</button>
+            <input type="file" id="loadFile" accept=".json" style="display:none" onchange="loadEstimate(event)">
+          </div>
+        </div>
+      </header>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- Left Column: Inputs -->
+        <div class="lg:col-span-2 space-y-6">
+          
+          <!-- Project Variables -->
+          <section class="card overflow-hidden">
+            <div class="category-header px-5 py-4">
+              <h2 class="font-semibold text-lg">Project Variables</h2>
+            </div>
+            <div class="p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-sm mb-1">Project Duration</label>
+                <div class="flex items-center gap-2">
+                  <input type="number" id="duration" class="input-field" placeholder="4" min="1" value="4" oninput="calculate()">
+                  <span class="font-mono text-sm" style="color: var(--fg-secondary)">weeks</span>
+                </div>
+              </div>
+              <div>
+                <label class="block text-sm mb-1">Transport Distance</label>
+                <div class="flex items-center gap-2">
+                  <input type="number" id="distance" class="input-field" placeholder="50" min="0" value="50" oninput="calculate()">
+                  <span class="font-mono text-sm" style="color: var(--fg-secondary)">km</span>
+                </div>
+              </div>
+              <div>
+                <label class="block text-sm mb-1">Complexity Factor</label>
+                <select id="complexity" class="input-field" onchange="calculate()">
+                  <option value="1.0">Standard (1.0x)</option>
+                  <option value="1.15">Difficult Access (1.15x)</option>
+                  <option value="1.3">Complex Geometry (1.3x)</option>
+                  <option value="1.5">Heavy Duty (1.5x)</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <!-- Scaffolding Quantities -->
+          <section class="card overflow-hidden">
+            <div class="category-header px-5 py-4">
+              <h2 class="font-semibold text-lg">Quantities</h2>
+            </div>
+            <div class="divide-y" style="border-color: var(--border)">
+              
+              <!-- Facade Scaffolding -->
+              <div class="item-row px-5 py-4 flex flex-col md:flex-row md:items-center gap-4">
+                <div class="flex-1">
+                  <label class="block font-medium text-sm mb-1">Facade Scaffolding</label>
+                  <p class="text-xs" style="color: var(--fg-muted)">Standard independent tied scaffold</p>
+                </div>
+                <div class="flex items-center gap-3">
+                  <input type="number" id="qty-facade" class="input-field w-32" placeholder="0" min="0" step="1" oninput="calculate()">
+                  <span class="font-mono text-sm" style="color: var(--fg-secondary)">m²</span>
+                </div>
+              </div>
+
+              <!-- Birdcage Scaffolding -->
+              <div class="item-row px-5 py-4 flex flex-col md:flex-row md:items-center gap-4">
+                <div class="flex-1">
+                  <label class="block font-medium text-sm mb-1">Birdcage Scaffolding</label>
+                  <p class="text-xs" style="color: var(--fg-muted)">Internal volume scaffold (slabs/ceilings)</p>
+                </div>
+                <div class="flex items-center gap-3">
+                  <input type="number" id="qty-volume" class="input-field w-32" placeholder="0" min="0" step="0.1" oninput="calculate()">
+                  <span class="font-mono text-sm" style="color: var(--fg-secondary)">m³</span>
+                </div>
+              </div>
+
+            </div>
+          </section>
+        </div>
+
+        <!-- Right Column: Summary -->
+        <div class="space-y-6">
+          
+          <!-- Cost Breakdown -->
+          <div class="card p-6">
+            <h3 class="font-semibold text-lg mb-4">Cost Breakdown</h3>
+            <div id="summary-content" class="space-y-2 mb-4 text-sm font-mono" style="color: var(--fg-secondary)">
+               <p>Enter quantities to calculate.</p>
+            </div>
+
+            <div class="border-t pt-4 mt-4 space-y-2" style="border-color: var(--border)">
+              <div class="flex justify-between items-center">
+                <span class="font-medium">Subtotal</span>
+                <span id="subtotal" class="font-mono text-lg">€0</span>
+              </div>
+              <div class="flex justify-between items-center text-sm">
+                <span style="color: var(--fg-muted)">Contingency (5%)</span>
+                <span id="contingency" class="font-mono">€0</span>
+              </div>
+              <div class="flex justify-between items-center text-sm">
+                <span style="color: var(--fg-muted)">VAT (21%)</span>
+                <span id="vat" class="font-mono">€0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Total Summary -->
+          <div class="total-display card p-6 sticky top-6">
+            <div class="flex justify-between items-center mb-4">
+              <span class="font-bold text-xl">Total Estimate</span>
+              <span id="total" class="font-mono text-3xl font-bold" style="color: var(--accent)">€0</span>
+            </div>
+
+            <label class="flex items-center gap-2 text-sm cursor-pointer mb-4" style="color: var(--fg-secondary)">
+              <input type="checkbox" id="include-vat" checked onchange="calculate()" class="w-4 h-4 rounded" style="accent-color: var(--accent)">
+              Include VAT in total
+            </label>
+
+            <button onclick="exportSummary()" class="btn btn-primary w-full justify-center">
+              Export Summary
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Default rates
+    const defaultRates = {
+      'rate-facade-install': 18.50, 'rate-facade-dismantle': 11.00, 'rate-facade-rent': 0.65,
+      'rate-volume-install': 28.00, 'rate-volume-dismantle': 17.50, 'rate-volume-rent': 0.90,
+      'rate-mobilization': 750.00, 'rate-transport': 2.50
+    };
+
+    function getInputValue(id) {
+      const el = document.getElementById(id);
+      if (!el) return 0;
+      const v = parseFloat(el.value);
+      return isNaN(v) ? 0 : v;
+    }
+
+    function formatCurrency(v) {
+      return '€' + v.toLocaleString('en-IE', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    }
+
+    function toggleSettingsModal() {
+      document.getElementById('settingsModal').classList.toggle('active');
+    }
+
+    function calculate() {
+      // Inputs
+      const duration = getInputValue('duration');
+      const distance = getInputValue('distance');
+      const complexity = parseFloat(document.getElementById('complexity').value);
+      const qtyFacade = getInputValue('qty-facade');
+      const qtyVolume = getInputValue('qty-volume');
+
+      // Rates
+      const rFacadeInstall = getInputValue('rate-facade-install');
+      const rFacadeDismantle = getInputValue('rate-facade-dismantle');
+      const rFacadeRent = getInputValue('rate-facade-rent');
+      
+      const rVolumeInstall = getInputValue('rate-volume-install');
+      const rVolumeDismantle = getInputValue('rate-volume-dismantle');
+      const rVolumeRent = getInputValue('rate-volume-rent');
+
+      const rMobilization = getInputValue('rate-mobilization');
+      const rTransport = getInputValue('rate-transport');
+
+      // Calculations
+      // 1. Mobilization
+      const mobCost = rMobilization + (distance * rTransport * 2); // Round trip
+
+      // 2. Facade
+      const facadeInstall = qtyFacade * rFacadeInstall * complexity;
+      const facadeDismantle = qtyFacade * rFacadeDismantle * complexity;
+      const facadeRent = qtyFacade * rFacadeRent * duration;
+
+      // 3. Volume (Birdcage)
+      const volumeInstall = qtyVolume * rVolumeInstall * complexity;
+      const volumeDismantle = qtyVolume * rVolumeDismantle * complexity;
+      const volumeRent = qtyVolume * rVolumeRent * duration;
+
+      // Totals
+      const totalInstall = facadeInstall + volumeInstall;
+      const totalDismantle = facadeDismantle + volumeDismantle;
+      const totalRent = facadeRent + volumeRent;
+      
+      const subtotal = mobCost + totalInstall + totalDismantle + totalRent;
+      const contingency = subtotal * 0.05;
+      const includeVat = document.getElementById('include-vat').checked;
+      const vat = includeVat ? (subtotal + contingency) * 0.21 : 0;
+      const total = subtotal + contingency + vat;
+
+      // Update UI
+      document.getElementById('subtotal').textContent = formatCurrency(subtotal);
+      document.getElementById('contingency').textContent = formatCurrency(contingency);
+      document.getElementById('vat').textContent = formatCurrency(vat);
+      document.getElementById('total').textContent = formatCurrency(total);
+
+      // Breakdown
+      const summaryContent = document.getElementById('summary-content');
+      if (qtyFacade === 0 && qtyVolume === 0) {
+        summaryContent.innerHTML = '<p>Enter quantities to calculate.</p>';
+        return;
+      }
+
+      summaryContent.innerHTML = `
+        <div class="flex justify-between py-1 border-b" style="border-color: var(--border)"><span>Mobilization</span><span style="color: var(--fg-primary)">${formatCurrency(mobCost)}</span></div>
+        <div class="flex justify-between py-1 border-b" style="border-color: var(--border)"><span>Installation</span><span style="color: var(--fg-primary)">${formatCurrency(totalInstall)}</span></div>
+        <div class="flex justify-between py-1 border-b" style="border-color: var(--border)"><span>Rental (${duration} wks)</span><span style="color: var(--fg-primary)">${formatCurrency(totalRent)}</span></div>
+        <div class="flex justify-between py-1 border-b" style="border-color: var(--border)"><span>Dismantling</span><span style="color: var(--fg-primary)">${formatCurrency(totalDismantle)}</span></div>
+      `;
+    }
+
+    function initializeDefaults() {
+      Object.keys(defaultRates).forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = defaultRates[id];
+      });
+      calculate();
+    }
+
+    // Save/Load Logic
+    function getSettings() {
+      const settings = {};
+      document.querySelectorAll('input[id^="rate-"], input[id^="qty-"], input[id^="duration"], input[id^="distance"], select').forEach(el => settings[el.id] = el.value);
+      return settings;
+    }
+
+    function applySettings(data) {
+      Object.keys(data).forEach(key => {
+        const el = document.getElementById(key);
+        if (el) el.value = data[key];
+      });
+      calculate();
+    }
+
+    function saveSettings() {
+      const data = getSettings();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'scaffolding-rates.json';
+      a.click();
+    }
+
+    function loadSettingsTrigger() {
+      const input = document.createElement('input');
+      input.type = 'file'; input.accept = '.json';
+      input.onchange = (e) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => { try { applySettings(JSON.parse(ev.target.result)); } catch (err) { alert('Invalid file'); } };
+        reader.readAsText(e.target.files[0]);
+      };
+      input.click();
+    }
+
+    function saveEstimate() {
+      const data = getSettings();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `scaffold-estimate-${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+    }
+
+    function loadEstimate(event) {
+       const reader = new FileReader();
+       reader.onload = (e) => { try { applySettings(JSON.parse(e.target.result)); } catch (err) { alert('Invalid file'); } };
+       reader.readAsText(event.target.files[0]);
+    }
+
+    function exportSummary() {
+      const total = document.getElementById('total').textContent;
+      const sub = document.getElementById('subtotal').textContent;
+      const cont = document.getElementById('contingency').textContent;
+      const vat = document.getElementById('vat').textContent;
+      
+      let text = "SCAFFOLDING COST ESTIMATE\n";
+      text += "========================\n\n";
+      text += `Project Duration: ${getInputValue('duration')} weeks\n`;
+      text += `Complexity: ${document.getElementById('complexity').value}\n`;
+      text += `Facade Area: ${getInputValue('qty-facade')} m²\n`;
+      text += `Birdcage Volume: ${getInputValue('qty-volume')} m³\n\n`;
+      
+      text += document.getElementById('summary-content').innerText + "\n";
+      text += `------------------------\n`;
+      text += `Subtotal: ${sub}\n`;
+      text += `Contingency: ${cont}\n`;
+      text += `VAT: ${vat}\n`;
+      text += `TOTAL: ${total}\n`;
+
+      const blob = new Blob([text], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'scaffolding-estimate.txt';
+      a.click();
+    }
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', initializeDefaults);
+
+    // Register Service Worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js');
+    }
+  </script>
+</body>
+</html>
